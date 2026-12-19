@@ -132,22 +132,7 @@ location of your Java installation."
     fi
 else
     JAVACMD=java
-    if "$darwin" && ! command -v java >/dev/null 2>&1 || ( "$darwin" && ! java -version >/dev/null 2>&1 ) ; then
-        for candidate in \
-            /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
-            /usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
-            /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home \
-            /usr/local/opt/openjdk/libexec/openjdk.jdk/Contents/Home
-        do
-            if [ -x "$candidate/bin/java" ] ; then
-                JAVA_HOME=$candidate
-                export JAVA_HOME
-                JAVACMD=$candidate/bin/java
-                break
-            fi
-        done
-    fi
-    if ! command -v "$JAVACMD" >/dev/null 2>&1
+    if ! command -v java >/dev/null 2>&1
     then
         die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
 
