@@ -194,11 +194,19 @@ public class AutohandSDK(
                     activeClient.setPlanMode(true)
                 }
                 if (!activeClient.isConnected) {
+                    activeClient.checkStartupFailure("startup")
                     throw ai.autohand.sdk.TransportException("CLI process terminated during SDK startup.")
                 }
                 started = true
             } catch (t: Throwable) {
                 started = false
+                if (t !is ai.autohand.sdk.RpcException) {
+                    val startupFailure = runCatching { activeClient.checkStartupFailure("startup") }.exceptionOrNull()
+                    if (startupFailure is ai.autohand.sdk.RpcException) {
+                        runCatching { activeClient.stop() }
+                        throw startupFailure
+                    }
+                }
                 runCatching { activeClient.stop() }
                 throw t
             }

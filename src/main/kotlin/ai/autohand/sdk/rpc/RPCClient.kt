@@ -169,6 +169,10 @@ public class RPCClient(
     public val isConnected: Boolean
         get() = transport.isRunning
 
+    public suspend fun checkStartupFailure(method: String = "startup") {
+        transport.checkStartupFailure(method)
+    }
+
     /**
      * Starts the underlying CLI subprocess and begins session-awareness observation.
      */

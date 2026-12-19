@@ -6,6 +6,7 @@ import ai.autohand.sdk.types.PromptParams
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -57,10 +58,13 @@ public data class RunResult(
 public class Run internal constructor(
     private val sdk: AutohandSDK,
     public val promptParams: PromptParams,
+    parentScope: CoroutineScope,
     public val id: String = "run-${UUID.randomUUID()}",
-    private val runScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     private enum class LifecycleState { NEW, RUNNING, COMPLETED, FAILED }
+
+    private val runJob: Job = SupervisorJob(parentScope.coroutineContext[Job])
+    private val runScope: CoroutineScope = CoroutineScope(parentScope.coroutineContext + Dispatchers.Default + runJob)
 
     private val stateMutex = Mutex()
     private val cancellation = AtomicBoolean(false)
@@ -169,6 +173,7 @@ public class Run internal constructor(
                     val snapshot = buildResultLocked()
                     resultDeferred.complete(snapshot)
                     notifyWaitersLocked()
+                    runJob.cancel()
                 }
                 LifecycleState.RUNNING -> {
                     status = "aborted"
@@ -222,6 +227,8 @@ public class Run internal constructor(
                 resultDeferred.completeExceptionally(t)
                 notifyWaitersLocked()
             }
+        } finally {
+            runJob.cancel()
         }
     }
 

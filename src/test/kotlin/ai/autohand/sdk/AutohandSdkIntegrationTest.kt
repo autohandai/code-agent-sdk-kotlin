@@ -313,25 +313,40 @@ class AutohandSdkIntegrationTest {
     }
 
     @Test
-    fun `surfaces CLI-3 pre-flight null-ID JSON-RPC startup error (-32011 AUTHENTICATION_REQUIRED)`() {
-        val cli = FakeAutohandCli.createLauncherScript(tempDir)
+    fun `surfaces CLI-3 pre-flight null-ID JSON-RPC startup error (-32011 AUTHENTICATION_REQUIRED) across 5 fast-exit iterations`() {
+        val fastExitCli = tempDir.resolve("fast-exit-cli.sh")
+        java.nio.file.Files.writeString(
+            fastExitCli,
+            """
+            #!/bin/sh
+            printf '{"jsonrpc":"2.0","error":{"code":-32011,"message":"Authentication required. Run autohand login.","data":{"hint":"login"}},"id":null}\n'
+            exit 1
+            """.trimIndent() + "\n",
+        )
+        runCatching {
+            java.nio.file.Files.setPosixFilePermissions(
+                fastExitCli,
+                java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"),
+            )
+        }
 
-        val ex = assertThrows(RpcException::class.java) {
-            runBlocking {
-                AutohandSDK {
-                    cwd = tempDir.toString()
-                    cliPath = cli.toString()
-                    env("FAKE_CLI_STARTUP_ERROR_CODE", "-32011")
-                    env("FAKE_CLI_STARTUP_ERROR_MESSAGE", "Authentication required. Run autohand login.")
-                }.use { sdk ->
-                    sdk.start()
-                    sdk.getState()
+        repeat(5) {
+            val ex = assertThrows(RpcException::class.java) {
+                runBlocking {
+                    AutohandSDK {
+                        cwd = tempDir.toString()
+                        cliPath = fastExitCli.toString()
+                    }.use { sdk ->
+                        sdk.start()
+                        sdk.getState()
+                    }
                 }
             }
+            assertEquals(-32011, ex.code)
+            assertEquals(JsonRpcErrorCode.AUTHENTICATION_REQUIRED, ex.error.knownCode)
+            assertTrue(ex.rpcMessage.contains("Authentication required"))
+            assertTrue(ex.data != null)
         }
-        assertEquals(-32011, ex.code)
-        assertEquals(JsonRpcErrorCode.AUTHENTICATION_REQUIRED, ex.error.knownCode)
-        assertTrue(ex.rpcMessage.contains("Authentication required"))
     }
 
     @Test

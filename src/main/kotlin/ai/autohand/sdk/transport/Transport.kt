@@ -304,11 +304,23 @@ public class Transport(
     }
 
     /**
+     * Awaits stdout EOF drain if the CLI process has already exited and throws [RpcException]
+     * if CLI-3 emitted a pre-flight null-ID JSON-RPC startup error.
+     */
+    public suspend fun checkStartupFailure(method: String = "startup") {
+        startupRpcError?.let { throw RpcException(method, it) }
+        if (!isRunning) {
+            awaitStartupStdoutDrain()
+            startupRpcError?.let { throw RpcException(method, it) }
+            lastTerminationError?.rpcError?.let { throw RpcException(method, it) }
+        }
+    }
+
+    /**
      * Gracefully stops the CLI subprocess (`SIGTERM`, escalating to `SIGKILL` after 2s) and releases resources.
      */
     public suspend fun stop() {
         lifecycleMutex.withLock {
-            val closingGen = activeGeneration
             val scope = transportScope
             transportScope = null
             val currentProcess = process
@@ -340,9 +352,6 @@ public class Transport(
             stdoutClosedDeferred?.complete(Unit)
             stdoutClosedDeferred = null
             cleanupSessionConfigLocked()
-            if (activeGeneration == closingGen) {
-                startupRpcError = null
-            }
         }
     }
 

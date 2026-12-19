@@ -30,6 +30,10 @@ import ai.autohand.sdk.types.SessionAwarenessTier
 import ai.autohand.sdk.types.SkillReference
 import ai.autohand.sdk.types.StopCondition
 import ai.autohand.sdk.types.Swarm
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -189,11 +193,13 @@ public class Agent private constructor(
     public val sdk: AutohandSDK,
 ) : Closeable, AutoCloseable {
 
+    private val agentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     public fun send(prompt: String, vararg stopWhen: StopCondition): Run =
-        Run(sdk, PromptParams(message = prompt, stopWhen = stopWhen.toList()))
+        Run(sdk, PromptParams(message = prompt, stopWhen = stopWhen.toList()), agentScope)
 
     public fun send(params: PromptParams): Run =
-        Run(sdk, params)
+        Run(sdk, params, agentScope)
 
     public suspend fun run(prompt: String, vararg stopWhen: StopCondition): RunResult =
         send(prompt, *stopWhen).await()
@@ -329,10 +335,12 @@ public class Agent private constructor(
     public suspend fun decideChanges(params: ChangesDecision.Params): ChangesDecision.Result = sdk.decideChanges(params)
 
     public suspend fun closeAsync() {
+        agentScope.cancel()
         sdk.stop()
     }
 
     override fun close() {
+        agentScope.cancel()
         sdk.close()
     }
 

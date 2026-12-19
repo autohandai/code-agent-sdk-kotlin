@@ -37,14 +37,6 @@ import java.time.Instant
  */
 internal object EventParser {
 
-    private val VALID_REVIEW_EVENTS: Set<String> = setOf(
-        "review:start",
-        "review:end",
-        "review:paused",
-        "review:failed",
-        "review:completed",
-    )
-
     fun parse(method: String, params: JsonElement, nowFallback: () -> String = { Instant.now().toString() }): AgentEvent {
         val obj = params as? JsonObject
         val fallbackTs = obj?.optString("timestamp") ?: nowFallback()
@@ -526,7 +518,12 @@ internal object EventParser {
         val subagentType = obj.strictString("subagentType") ?: return null
         val success = obj.strictBoolean("success") ?: return null
         val duration = obj.strictFiniteDouble("duration") ?: return null
-        if (!obj.optionalString("error") || !obj.optionalString("status") || !obj.optionalString("reason")) return null
+        if (!obj.optionalString("error") || !obj.optionalString("status")) return null
+        val reason = if (obj.containsKey("reason") && obj["reason"] !is JsonNull) {
+            obj.strictString("reason")?.takeIf { it == "iteration_limit" } ?: return null
+        } else {
+            null
+        }
         return AgentEvent.HookSubagentStop(
             subagentId = subagentId,
             subagentName = subagentName,
@@ -535,7 +532,7 @@ internal object EventParser {
             duration = duration,
             error = obj.strictString("error"),
             status = obj.strictString("status"),
-            reason = obj.strictString("reason"),
+            reason = reason,
             timestamp = ts,
         )
     }
@@ -644,8 +641,8 @@ internal object EventParser {
     ): T? {
         if (obj == null) return null
         val ts = obj.strictString("timestamp") ?: return null
-        val event = obj.strictString("event") ?: expectedEvent
-        if (event !in VALID_REVIEW_EVENTS) return null
+        val event = obj.strictString("event") ?: return null
+        if (event != expectedEvent) return null
         if (!obj.optionalString("sessionId") ||
             !obj.optionalString("kind") ||
             !obj.optionalString("audience") ||
@@ -833,14 +830,14 @@ internal object EventParser {
     private fun parseSkillAttachment(obj: JsonObject?): AgentEvent.SkillAttachment? {
         if (obj == null) return null
         val ts = obj.strictString("timestamp") ?: return null
-        val receipt = obj["receipt"] ?: return null
+        val receipt = obj["receipt"]?.takeIf { it !is JsonNull } ?: return null
         return AgentEvent.SkillAttachment(receipt = receipt, timestamp = ts)
     }
 
     private fun parsePeerOrResourceUpdate(obj: JsonObject?, isResource: Boolean): AgentEvent? {
         if (obj == null) return null
         val ts = obj.strictString("timestamp") ?: return null
-        val ev = obj["event"] ?: return null
+        val ev = obj["event"] as? JsonObject ?: return null
         return if (isResource) {
             AgentEvent.ResourceUpdate(event = ev, timestamp = ts)
         } else {

@@ -378,6 +378,7 @@ public data class SdkConfig(
     public val autoSkill: Boolean? = null,
     public val autoCommit: Boolean? = null,
     public val bare: Boolean? = null,
+    public val daemon: Boolean? = null,
     public val noDaemon: Boolean? = null,
     public val offline: Boolean? = null,
     public val ephemeral: Boolean? = null,
@@ -467,7 +468,7 @@ public data class SdkConfig(
         }
 
         if (bare == true) args.add("--bare")
-        if (noDaemon == true) args.add("--no-daemon")
+        if (noDaemon == true || daemon == false) args.add("--no-daemon")
         if (offline == true) args.add("--offline")
         if (ephemeral == true) args.add("--ephemeral")
         when (val wt = worktree) {
@@ -833,6 +834,7 @@ public class SdkConfigBuilder(base: SdkConfig = SdkConfig()) {
     public var autoSkill: Boolean? = base.autoSkill
     public var autoCommit: Boolean? = base.autoCommit
     public var bare: Boolean? = base.bare
+    public var daemon: Boolean? = base.daemon
     public var noDaemon: Boolean? = base.noDaemon
     public var offline: Boolean? = base.offline
     public var ephemeral: Boolean? = base.ephemeral
@@ -841,6 +843,13 @@ public class SdkConfigBuilder(base: SdkConfig = SdkConfig()) {
     public var searchEngine: String? = base.searchEngine
     public var profile: String? = base.profile
     public var configOverrides: List<String> = base.configOverrides
+
+    /** Alias for [configOverrides] matching `cli3-sdk-spec.md` (`--set <key=value>`). */
+    public var set: List<String>
+        get() = configOverrides
+        set(value) {
+            configOverrides = value
+        }
     public var dream: Boolean? = base.dream
     public var browser: Boolean? = base.browser
     public var idleLogout: Boolean? = base.idleLogout
@@ -958,6 +967,7 @@ public class SdkConfigBuilder(base: SdkConfig = SdkConfig()) {
             autoSkill = autoSkill,
             autoCommit = autoCommit,
             bare = bare,
+            daemon = daemon,
             noDaemon = noDaemon,
             offline = offline,
             ephemeral = ephemeral,

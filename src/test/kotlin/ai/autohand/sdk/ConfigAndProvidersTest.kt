@@ -219,5 +219,66 @@ class ConfigAndProvidersTest {
         }
         val extEnv = extCfg.buildProcessEnvironment()["AUTOHAND_RUN_SETTINGS"]!!
         assertTrue(extEnv.contains("\"extensionProviders\":{\"extension:acme.llm\":"))
+
+        val aliasCfg = sdkConfig {
+            daemon = false
+            set = listOf("dream.enabled=false")
+        }
+        val aliasArgs = aliasCfg.buildCliArgs()
+        assertTrue(aliasArgs.contains("--no-daemon"))
+        assertTrue(aliasArgs.containsAll(listOf("--set", "dream.enabled=false")))
+    }
+
+    @Test
+    fun `EventParser enforces strict schema validation on review hooks, subagentStop reason, skillAttachment receipt, and peerUpdate`() {
+        val ts = "2026-12-20T05:00:00Z"
+
+        // Missing or mismatched review event must degrade to UnknownNotification
+        val missingReviewEvent = ai.autohand.sdk.rpc.EventParser.parse(
+            "autohand.hook.reviewStart",
+            AutohandAgentSdk.JsonCodec.parseToJsonElement("""{"timestamp":"$ts"}"""),
+        )
+        assertTrue(missingReviewEvent is ai.autohand.sdk.types.AgentEvent.UnknownNotification)
+
+        val mismatchedReviewEvent = ai.autohand.sdk.rpc.EventParser.parse(
+            "autohand.hook.reviewStart",
+            AutohandAgentSdk.JsonCodec.parseToJsonElement("""{"event":"review:end","timestamp":"$ts"}"""),
+        )
+        assertTrue(mismatchedReviewEvent is ai.autohand.sdk.types.AgentEvent.UnknownNotification)
+
+        val validReviewEvent = ai.autohand.sdk.rpc.EventParser.parse(
+            "autohand.hook.reviewStart",
+            AutohandAgentSdk.JsonCodec.parseToJsonElement("""{"event":"review:start","timestamp":"$ts"}"""),
+        )
+        assertTrue(validReviewEvent is ai.autohand.sdk.types.AgentEvent.HookReviewStart)
+
+        // Invalid subagentStop reason must degrade to UnknownNotification
+        val invalidSubagentStop = ai.autohand.sdk.rpc.EventParser.parse(
+            "autohand.hook.subagentStop",
+            AutohandAgentSdk.JsonCodec.parseToJsonElement(
+                """{"subagentId":"s1","subagentName":"rev","subagentType":"code","success":true,"duration":10.0,"reason":"other","timestamp":"$ts"}""",
+            ),
+        )
+        assertTrue(invalidSubagentStop is ai.autohand.sdk.types.AgentEvent.UnknownNotification)
+
+        // Null receipt in skillAttachment must degrade to UnknownNotification
+        val nullReceipt = ai.autohand.sdk.rpc.EventParser.parse(
+            "autohand.skillAttachment",
+            AutohandAgentSdk.JsonCodec.parseToJsonElement("""{"receipt":null,"timestamp":"$ts"}"""),
+        )
+        assertTrue(nullReceipt is ai.autohand.sdk.types.AgentEvent.UnknownNotification)
+
+        // Non-object event in peerUpdate / resourceUpdate must degrade to UnknownNotification
+        val scalarPeer = ai.autohand.sdk.rpc.EventParser.parse(
+            "autohand.peerUpdate",
+            AutohandAgentSdk.JsonCodec.parseToJsonElement("""{"event":"not-an-object","timestamp":"$ts"}"""),
+        )
+        assertTrue(scalarPeer is ai.autohand.sdk.types.AgentEvent.UnknownNotification)
+
+        val nullResource = ai.autohand.sdk.rpc.EventParser.parse(
+            "autohand.resourceUpdate",
+            AutohandAgentSdk.JsonCodec.parseToJsonElement("""{"event":null,"timestamp":"$ts"}"""),
+        )
+        assertTrue(nullResource is ai.autohand.sdk.types.AgentEvent.UnknownNotification)
     }
 }
