@@ -1,0 +1,19 @@
+# Gradle & Kotlin build outputs
+.gradle/
+.kotlin/
+build/
+out/
+bin/
+
+# IDE & OS metadata
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local Autohand / test artifacts
+.autohand/
+*.log
